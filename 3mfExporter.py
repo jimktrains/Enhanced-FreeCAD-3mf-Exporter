@@ -193,11 +193,8 @@ def writeObject(ioObj, ioBld, data):
     if parents == []:       # this is a toplevel object and therefore gets put into the Build section
       ioBld.write(bytes('        <item objectid="%d" />\n' % (oid), "utf-8"));
 
-# now gather and write the metadata (properties)
-    metaheader = False;
-
 #    _break();
-    propNames = [];                         # prevents parent objects from overwriting children properties
+    propNames = {};                         # prevents parent objects from overwriting children properties
     for label in [obj.Label] + parents:     # walk chain of parents starting with self
       tmp = rsrcDict[label][1];
 #      _break();
@@ -214,18 +211,21 @@ def writeObject(ioObj, ioBld, data):
 #        _break();
         if propName in propNames:       # prevent parents from clobbering
            continue;
-        propNames.append(propName);
+        propNames[propName] = v2
 
-        if metaheader == False:     # if we haven't yet written the wrapper around the metadata entries
-          metaheader = True;
-          ioObj.write(b"            <metadatagroup>\n");
-        
-        ioObj.write(bytes('                <metadata name="cura:%s">%s</metadata>\n' % (propName, v2), "utf-8"));
-#      _break();
-#    _break();
+    if 'Eraser' in obj.Label:
+      propNames['infill_mesh'] = 'True'
 
-    if metaheader == True:          # if any properties actually got written, close the wrapper
-      ioObj.write(b"            </metadatagroup>\n");
+    # These appearently need to be here to make the infill_mesh work.
+    propNames['drop_to_buildplate'] = 'True'
+    propNames['print_order'] = oid
+
+    ioObj.write(b"            <metadatagroup>\n");
+
+    for (propName, propVal) in propNames.items():
+      ioObj.write(bytes('                <metadata name="cura:%s">%s</metadata>\n' % (propName, propVal), "utf-8"));
+
+    ioObj.write(b"            </metadatagroup>\n");
 
 # metadata stuff is done, move on to object data!
     if children == None:            # if it's a mesh object, write the mesh data here
